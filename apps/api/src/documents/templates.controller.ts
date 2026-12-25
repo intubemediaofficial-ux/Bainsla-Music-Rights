@@ -25,9 +25,16 @@ class TemplateQuery {
   @IsOptional() @IsIn(['en', 'hi']) language?: string;
 }
 
-/** Strip anything executable; templates are rendered with JavaScript disabled but stay defensive. */
-const sanitize = (html: string) =>
-  html.replace(/<\s*(script|iframe|object|embed|link|meta)[\s\S]*?(<\/\s*\1\s*>|\/?>)/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '');
+/** Strip executable, embedded, or external-fetching markup; templates also render with JS and network disabled. */
+export const sanitizeTemplateHtml = (html: string) =>
+  html
+    .replace(/<\s*(script|iframe|object|embed|link|meta|base|svg|math|form|input|button|textarea|select)[\s\S]*?(<\/\s*\1\s*>|\/?>)/gi, '')
+    .replace(/\s(on\w+|srcdoc|formaction|xlink:href)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(javascript|vbscript|data\s*:\s*text\/html)\s*:/gi, '')
+    .replace(/@import\b[^;]*;?/gi, '')
+    .replace(/url\s*\(\s*['"]?\s*(https?:|file:|ftp:|\/\/)[^)]*\)/gi, 'none');
+
+const sanitize = sanitizeTemplateHtml;
 
 @ApiTags('templates')
 @Controller('templates')

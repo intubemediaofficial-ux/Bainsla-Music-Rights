@@ -95,6 +95,8 @@ export class BillingController {
       <p class="muted">Amounts as reported by the payment gateway. Tax/GST configuration must be confirmed by the business before production use.</p>`);
     const pdf = this.render.executable() ? await this.render.pdf(html, `Invoice ${inv.number}`) : null;
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', pdf ? 'application/pdf' : 'text/html; charset=utf-8');
     res.setHeader('Content-Disposition', contentDisposition(`${inv.number}.${pdf ? 'pdf' : 'html'}`));
     res.send(pdf ?? Buffer.from(html));

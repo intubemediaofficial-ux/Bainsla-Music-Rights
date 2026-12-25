@@ -8,7 +8,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
   app.useLogger(app.get(Logger));
   configureApp(app);
-  setupSwagger(app);
+  if (config.env !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+    setupSwagger(app);
+  }
   app.enableShutdownHooks();
   await app.listen(config.port, process.env.API_HOST ?? '127.0.0.1');
 }
