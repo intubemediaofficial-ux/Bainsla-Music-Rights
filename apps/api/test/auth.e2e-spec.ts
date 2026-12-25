@@ -73,6 +73,20 @@ describe('auth, sessions, CSRF, RBAC, MFA', () => {
     await request(app.getHttpServer()).post('/api/v1/auth/accept-invite').send({ token, password: PASSWORD }).expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
   });
 
+  it('an invite link alone cannot sign in to an existing account', async () => {
+    const other = await createTenant(prisma, 'attacker', ['OWNER']);
+    const attacker = await login(app, other.users.OWNER);
+    const r = await attacker.agent.post('/api/v1/memberships').set('x-csrf-token', attacker.csrf).send({ email: T.users.OWNER, role: 'VIEWER' }).expect(201);
+    const token = new URL(r.body.inviteUrl).searchParams.get('token')!;
+    const accept = (body: object) => request(app.getHttpServer()).post('/api/v1/auth/accept-invite').send({ token, ...body });
+    const none = await accept({}).expect(400);
+    expect(none.headers['set-cookie']).toBeUndefined();
+    await accept({ password: 'Wrong-Password-1' }).expect(401);
+    await accept({ password: PASSWORD, name: 'Renamed' }).expect(201);
+    const me = await (await login(app, T.users.OWNER)).agent.get('/api/v1/auth/me').expect(200);
+    expect(me.body.user.name).toBe('OWNER auth');
+  });
+
   it('the last owner cannot be demoted or removed', async () => {
     const owner = await login(app, T.users.OWNER);
     const team = await owner.agent.get('/api/v1/memberships').expect(200);
