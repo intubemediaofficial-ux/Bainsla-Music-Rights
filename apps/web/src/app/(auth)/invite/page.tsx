@@ -24,8 +24,8 @@ function InviteInner() {
     const f = new FormData(e.currentTarget);
     setBusy(true);
     try {
-      await api("/auth/accept-invite", { json: { token, name: f.get("name") || undefined, password: f.get("password") || undefined } });
-      router.replace("/dashboard");
+      const r = await api<{ mfaRequired: boolean }>("/auth/accept-invite", { json: { token, name: f.get("name") || undefined, password: f.get("password") || undefined } });
+      router.replace(r.mfaRequired ? "/mfa" : "/dashboard");
     } catch (err) {
       toast.error(errMsg(err));
       setBusy(false);
@@ -36,11 +36,13 @@ function InviteInner() {
   return (
     <AuthShell title={`Join ${info.organization}`} subtitle={`You were invited as ${ROLE_LABEL[info.role]} (${info.email}).`}>
       <form onSubmit={submit} className="space-y-4">
-        {info.needsPassword && (
+        {info.needsPassword ? (
           <>
             <Field label="Your name" name="name" required minLength={2} />
             <Field label="Choose a password" name="password" type="password" required minLength={10} hint="10+ characters with letters and numbers." />
           </>
+        ) : (
+          <Field label="Your account password" name="password" type="password" autoComplete="current-password" required hint="You already have an account. Enter its password to join." />
         )}
         <Button type="submit" className="h-10 w-full" disabled={busy}>
           {busy && <Loader2 className="size-4 animate-spin" />} Accept invitation

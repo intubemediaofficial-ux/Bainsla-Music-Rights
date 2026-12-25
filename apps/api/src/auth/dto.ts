@@ -23,7 +23,7 @@ export class SignupDto {
 export class AcceptInviteDto {
   @IsString() @MinLength(20) token!: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
-  @IsOptional() @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(200) password?: string;
 }
 
 export class SwitchOrgDto {

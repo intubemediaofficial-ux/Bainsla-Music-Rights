@@ -5,6 +5,7 @@ import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { config, CSRF_COOKIE, SESSION_COOKIE } from '../config.js';
+import { PASSWORD_MSG, PASSWORD_RULE } from './dto.js';
 import { decrypt, encrypt, randomToken, sha256 } from '../common/crypto.js';
 import type { AuthContext } from './context.js';
 import { permissionsFor } from './rbac.js';
@@ -75,7 +76,7 @@ export class AuthService {
     this.setCookies(res, token, csrf, expiresAt);
   }
 
-  async login(email: string, password: string, res: Response, ip: string | null, ua: string | null) {
+  private async checkPassword(email: string, password: string, ip: string | null) {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
     const now = new Date();
     if (!user || !user.passwordHash || user.status !== 'ACTIVE') {
@@ -104,9 +105,14 @@ export class AuthService {
       });
       throw new UnauthorizedException('Invalid email or password');
     }
+    return user;
+  }
+
+  async login(email: string, password: string, res: Response, ip: string | null, ua: string | null) {
+    const user = await this.checkPassword(email, password, ip);
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { failedLogins: 0, lockedUntil: null, lastLoginAt: now },
+      data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
     await this.createSession(res, user.id, { mfaVerified: !user.mfaEnabled, ip, ua });
     await this.audit.log(null, { userId: user.id, email: user.email, ip, orgId: null }, {
@@ -331,10 +337,14 @@ export class AuthService {
       tx.membership.findUnique({ where: { inviteTokenHash: sha256(dto.token) }, include: { user: true } }),
     );
     if (!m || !m.inviteExpiresAt || m.inviteExpiresAt < new Date()) throw new BadRequestException('Invite is invalid or expired');
-    if (!m.user.passwordHash && !dto.password) throw new BadRequestException('Choose a password');
-    const userData: Prisma.UserUpdateInput = { status: 'ACTIVE' };
-    if (!m.user.passwordHash && dto.password) userData.passwordHash = await this.hashPassword(dto.password);
-    if (dto.name) userData.name = dto.name;
+    if (m.user.status === 'DISABLED') throw new ForbiddenException('This account is disabled');
+    if (!dto.password) throw new BadRequestException(m.user.passwordHash ? 'Enter your account password' : 'Choose a password');
+    // The inviter also sees the invite link, so an existing account must prove its password.
+    if (m.user.passwordHash) await this.checkPassword(m.user.email, dto.password, ip);
+    else if (!PASSWORD_RULE.test(dto.password)) throw new BadRequestException(PASSWORD_MSG);
+    const userData: Prisma.UserUpdateInput = { status: 'ACTIVE', failedLogins: 0, lockedUntil: null };
+    if (!m.user.passwordHash) userData.passwordHash = await this.hashPassword(dto.password);
+    if (dto.name && !m.user.passwordHash) userData.name = dto.name;
     await this.prisma.system(async (tx) => {
       await tx.user.update({ where: { id: m.userId }, data: userData });
       await tx.membership.update({

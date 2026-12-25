@@ -10,6 +10,9 @@ const prisma = new PrismaClient({ datasourceUrl: process.env.MIGRATE_DATABASE_UR
 const ADMIN_EMAIL = (process.env.SEED_ADMIN_EMAIL ?? 'intubemediaofficial@gmail.com').toLowerCase();
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe-Admin-2026';
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'Demo-Rights-2026';
+if (process.env.NODE_ENV === 'production' && !(process.env.SEED_ADMIN_PASSWORD && process.env.SEED_DEMO_PASSWORD)) {
+  throw new Error('Set SEED_ADMIN_PASSWORD and SEED_DEMO_PASSWORD: the defaults are public');
+}
 
 const PLANS = [
   { code: 'artist', name: 'Artist', priceInrPaise: 49900, maxRecordings: 100, maxUsers: 1, maxStorageBytes: 1n * 1024n ** 3n, sortOrder: 1 },

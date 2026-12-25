@@ -85,6 +85,18 @@ describe('Phase 5 billing, quotas, webhooks, notifications, export', () => {
     await other.agent.get('/api/v1/platform/operations').expect(403);
   });
 
+  it('pages and filters the organization and platform audit logs', async () => {
+    const owner = await login(app, A.users.OWNER);
+    const mine = (await owner.agent.get('/api/v1/audit-logs').query({ limit: 50, actor: A.users.OWNER.toUpperCase() }).expect(200)).body;
+    expect(mine.data.every((r: { actorEmail: string }) => r.actorEmail === A.users.OWNER)).toBe(true);
+    const admin = await login(app, await createPlatformAdmin(prisma));
+    const all = (await admin.agent.get('/api/v1/platform/audit-logs').query({ limit: 1 }).expect(200)).body;
+    expect(all.data).toHaveLength(1);
+    const other = (await admin.agent.get('/api/v1/platform/audit-logs').query({ action: 'auth.' }).expect(200)).body;
+    expect(other.data).toHaveLength(0);
+    await owner.agent.get('/api/v1/platform/audit-logs').expect(403);
+  });
+
   it('generates deduplicated notifications per tenant', async () => {
     const { agent, csrf } = await login(app, A.users.OWNER);
     await agent.post('/api/v1/disputes').set('x-csrf-token', csrf).send({ assetType: 'RECORDING', assetId: A.recordingId, counterparty: 'Claimant', platform: 'YouTube', deadline: new Date(Date.now() + 86400_000).toISOString() }).expect(201);

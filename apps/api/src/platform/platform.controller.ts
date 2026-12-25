@@ -1,8 +1,10 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { OrgStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditQuery, auditFilter } from '../audit/audit.controller.js';
+import { pageArgs, toPage } from '../common/pagination.js';
 import { AuditService } from '../audit/audit.service.js';
 import { Auth, type AuthContext, PlatformAdminOnly } from '../auth/context.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -215,9 +217,14 @@ export class PlatformController {
   }
 
   @Get('audit-logs')
-  auditLogs() {
-    return this.prisma.system((tx) =>
-      tx.auditLog.findMany({ where: { action: { startsWith: 'platform.' } }, orderBy: { createdAt: 'desc' }, take: 100 }),
+  async auditLogs(@Query() q: AuditQuery) {
+    const rows = await this.prisma.system((tx) =>
+      tx.auditLog.findMany({
+        where: { AND: [{ action: { startsWith: 'platform.' } }, auditFilter(q)] },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...pageArgs(q, 50),
+      }),
     );
+    return toPage(rows, q, 50);
   }
 }
