@@ -342,7 +342,7 @@ export class AuthService {
     // The inviter also sees the invite link, so an existing account must prove its password.
     if (m.user.passwordHash) await this.checkPassword(m.user.email, dto.password, ip);
     else if (!PASSWORD_RULE.test(dto.password)) throw new BadRequestException(PASSWORD_MSG);
-    const userData: Prisma.UserUpdateInput = { status: 'ACTIVE' };
+    const userData: Prisma.UserUpdateInput = { status: 'ACTIVE', failedLogins: 0, lockedUntil: null };
     if (!m.user.passwordHash) userData.passwordHash = await this.hashPassword(dto.password);
     if (dto.name && !m.user.passwordHash) userData.name = dto.name;
     await this.prisma.system(async (tx) => {
