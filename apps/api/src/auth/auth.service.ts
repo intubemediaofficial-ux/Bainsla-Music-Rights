@@ -5,6 +5,7 @@ import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { config, CSRF_COOKIE, SESSION_COOKIE } from '../config.js';
+import { PASSWORD_MSG, PASSWORD_RULE } from './dto.js';
 import { decrypt, encrypt, randomToken, sha256 } from '../common/crypto.js';
 import type { AuthContext } from './context.js';
 import { permissionsFor } from './rbac.js';
@@ -340,6 +341,7 @@ export class AuthService {
     if (!dto.password) throw new BadRequestException(m.user.passwordHash ? 'Enter your account password' : 'Choose a password');
     // The inviter also sees the invite link, so an existing account must prove its password.
     if (m.user.passwordHash) await this.checkPassword(m.user.email, dto.password, ip);
+    else if (!PASSWORD_RULE.test(dto.password)) throw new BadRequestException(PASSWORD_MSG);
     const userData: Prisma.UserUpdateInput = { status: 'ACTIVE' };
     if (!m.user.passwordHash) userData.passwordHash = await this.hashPassword(dto.password);
     if (dto.name && !m.user.passwordHash) userData.name = dto.name;
