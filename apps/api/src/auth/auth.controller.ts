@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 
@@ -31,6 +31,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: authLimit(15), ttl: 60_000 } })
   @Get('invite')
   inviteInfo(@Query('token') token: string) {
     return this.auth.inviteInfo(token ?? '');
@@ -61,7 +62,7 @@ export class AuthController {
   @Post('mfa/setup')
   @HttpCode(200)
   mfaSetup(@Auth() auth: AuthContext) {
-    if (auth.mfaEnabled && !auth.mfaVerified) return { error: 'verify first' };
+    if (auth.mfaEnabled && !auth.mfaVerified) throw new ForbiddenException('MFA verification required');
     return this.auth.startMfaSetup(auth);
   }
 
@@ -74,6 +75,7 @@ export class AuthController {
   }
 
   @NoOrg()
+  @Throttle({ default: { limit: authLimit(5), ttl: 60_000 } })
   @Post('mfa/disable')
   @HttpCode(200)
   mfaDisable(@Auth() auth: AuthContext, @Body() dto: DisableMfaDto) {

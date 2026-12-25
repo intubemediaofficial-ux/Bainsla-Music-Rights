@@ -3,8 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const str = (v: unknown) => (v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v as string | number | boolean));
+
 export const esc = (v: unknown) =>
-  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  str(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 type Vars = Record<string, unknown>;
 
@@ -23,7 +25,7 @@ export function renderTemplate(body: string, vars: Vars): string {
     return v ? renderTemplate(inner, vars) : '';
   });
   return sections
-    .replace(/\{\{\{\s*([\w.]+)\s*\}\}\}/g, (_, k: string) => String(lookup(vars, k) ?? ''))
+    .replace(/\{\{\{\s*([\w.]+)\s*\}\}\}/g, (_, k: string) => str(lookup(vars, k)))
     .replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, k: string) => {
       const v = lookup(vars, k);
       return v === undefined || v === null || v === '' ? '<span class="blank">________________</span>' : esc(v);
@@ -81,10 +83,26 @@ export class RenderService {
     const exe = this.executable();
     if (!exe) throw new ServiceUnavailableException('PDF renderer is not configured (set CHROME_PATH).');
     const { default: puppeteer } = await import('puppeteer-core');
-    const browser = await puppeteer.launch({ executablePath: exe, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--allow-file-access-from-files'] });
+    const browser = await puppeteer.launch({
+      executablePath: exe,
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-extensions',
+        '--disable-background-networking',
+        '--host-resolver-rules=MAP * ~NOTFOUND',
+      ],
+    });
     try {
       const p = await browser.newPage();
       await p.setJavaScriptEnabled(false);
+      await p.setRequestInterception(true);
+      p.on('request', (req) => {
+        const u = req.url();
+        if (u === 'about:blank' || u.startsWith('data:')) void req.continue();
+        else void req.abort('blockedbyclient');
+      });
       await p.setContent(html, { waitUntil: 'load', timeout: 30_000 });
       await p.evaluateHandle('document.fonts.ready').catch(() => undefined);
       const out = await p.pdf({

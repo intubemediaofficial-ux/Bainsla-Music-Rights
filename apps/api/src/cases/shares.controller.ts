@@ -184,7 +184,7 @@ export class PublicSharesController {
       else { buf = Buffer.from(html); mime = 'text/html; charset=utf-8'; ext = 'html'; }
     }
     await this.logAccess(l.organizationId, l.id, req, q.kind === 'zip' ? 'DOWNLOAD_ZIP' : 'DOWNLOAD_PDF');
-    res.set({ 'Content-Type': mime, 'Content-Disposition': contentDisposition(fileName(title, ext)), 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
+    res.set({ 'Content-Type': mime, 'Content-Disposition': contentDisposition(fileName(title, ext)), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
     return new StreamableFile(buf);
   }
 }

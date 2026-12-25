@@ -231,7 +231,7 @@ export class DocumentsController {
     const buf = await this.docs.storage.get(auth.orgId, v.storageKey);
     const sha = (await import('node:crypto')).createHash('sha256').update(buf).digest('hex');
     if (sha !== v.sha256) throw new BadRequestException('Checksum mismatch: the stored file is corrupted');
-    res.set({ 'Content-Type': v.mime, 'Content-Disposition': contentDisposition(v.filename), 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'X-Checksum-Sha256': v.sha256 });
+    res.set({ 'Content-Type': v.mime, 'Content-Disposition': contentDisposition(v.filename), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'X-Checksum-Sha256': v.sha256 });
     return new StreamableFile(buf);
   }
 }

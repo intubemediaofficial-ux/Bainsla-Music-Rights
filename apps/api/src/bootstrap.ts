@@ -7,7 +7,23 @@ export function configureApp(app: INestApplication) {
   const http = app.getHttpAdapter().getInstance();
   http.set('trust proxy', 'loopback');
   http.disable('x-powered-by');
-  app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+  app.use((req: { path?: string }, res: { setHeader: (k: string, v: string) => void }, next: () => void) => {
+    if (req.path?.startsWith('/api/v1') && !req.path.startsWith('/api/v1/health')) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
+    next();
+  });
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));

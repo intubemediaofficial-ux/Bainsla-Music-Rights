@@ -10,11 +10,12 @@ import { zip } from '../cases/packages.service.js';
 import { contentDisposition } from '../cases/files.js';
 import { meter } from './usage.js';
 
-const SENSITIVE = new Set(['panEnc', 'bankEnc', 'passwordHash', 'totpSecretEnc', 'storageKey', 'tokenHash']);
+const SENSITIVE = new Set(['panEnc', 'bankEnc', 'passwordHash', 'totpSecretEnc', 'mfaSecretEnc', 'mfaPendingSecretEnc', 'mfaRecoveryHashes', 'csrfHash', 'inviteTokenHash', 'storageKey', 'tokenHash']);
 const json = (v: unknown) => Buffer.from(JSON.stringify(v, (k, x: unknown) => (SENSITIVE.has(k) ? undefined : typeof x === 'bigint' ? x.toString() : x), 2));
-const csvCell = (v: unknown) => {
-  const s = v == null ? '' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v as string | number | boolean);
-  return /^[=+\-@]/.test(s) ? `'${s}` : /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+export const csvCell = (v: unknown) => {
+  const raw = v == null ? '' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v as string | number | boolean);
+  const safe = /^[\t\r=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 /** Settings → Data export: tenant's own records as JSON + recordings CSV. Encrypted PAN/bank fields and file blobs are excluded. */

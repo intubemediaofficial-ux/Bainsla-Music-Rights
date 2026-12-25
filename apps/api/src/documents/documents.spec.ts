@@ -6,6 +6,8 @@ import { sniff } from './scanner.js';
 import { renderTemplate, templateVariables } from './render.service.js';
 import { StorageService } from './storage.service.js';
 import { annexureRows } from './agreements.controller.js';
+import { sanitizeTemplateHtml } from './templates.controller.js';
+import { csvCell } from '../billing/export.controller.js';
 
 describe('document storage', () => {
   config.storageDir = mkdtempSync(join(tmpdir(), 'mrc-store-'));
@@ -69,6 +71,26 @@ describe('pdf page fonts', () => {
     const html = page('t', '<p>नमस्ते</p>');
     expect(html).toContain("font-family:DocHi;src:url('data:font/ttf;base64,");
     expect(html).not.toContain('file://');
+  });
+});
+
+describe('security hardening helpers', () => {
+  it('strips active markup, SSRF/file URLs and event handlers from templates', () => {
+    const dirty =
+      '<p onclick="alert(1)">OK</p><script>evil()</script><iframe src="file:///etc/passwd"></iframe>' +
+      '<svg onload="x()"><image href="http://127.0.0.1"/></svg>' +
+      '<style>@import url("http://169.254.169.254"); body{background:url(http://evil.test/x)}</style>' +
+      '<a href="javascript:alert(1)">link</a>';
+    const clean = sanitizeTemplateHtml(dirty);
+    expect(clean).toContain('<p>OK</p>');
+    expect(clean).not.toMatch(/<script|<iframe|<svg|onclick|javascript:|@import|169\.254|evil\.test|file:\/\/\//i);
+  });
+
+  it('neutralizes CSV formula injection and quotes cells containing commas', () => {
+    expect(csvCell('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)");
+    expect(csvCell('=HYPERLINK("http://x","click")')).toBe('"\'=HYPERLINK(""http://x"",""click"")"');
+    expect(csvCell('\t+cmd')).toBe("'\t+cmd");
+    expect(csvCell('normal, song')).toBe('"normal, song"');
   });
 });
 

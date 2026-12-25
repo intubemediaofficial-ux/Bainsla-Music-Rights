@@ -46,7 +46,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/team", label: "Team", icon: UsersRound, perm: "members.read" },
       { href: "/audit", label: "Audit log", icon: ScrollText, perm: "audit.read" },
-      { href: "/billing", label: "Billing & plan", icon: CreditCard, phase: 5, perm: "billing.manage" },
+      { href: "/billing", label: "Billing & plan", icon: CreditCard, perm: "billing.manage" },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
